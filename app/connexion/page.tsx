@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
 export default function Connexion() {
@@ -12,6 +12,27 @@ export default function Connexion() {
   const [loading, setLoading] = useState(false);
   const [connected, setConnected] = useState(false);
 
+  const redirectUrl = "https://parfum-ryma4.vercel.app/connexion";
+
+  // Vérifie automatiquement si l'utilisateur est connecté
+  useEffect(() => {
+    async function checkSession() {
+      const { data } = await supabase.auth.getSession();
+      setConnected(!!data.session);
+    }
+
+    checkSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setConnected(!!session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Création de compte ou connexion
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -19,18 +40,18 @@ export default function Connexion() {
 
     try {
       if (mode === "signup") {
-       const { error } = await supabase.auth.signUp({
-  email,
-  password,
-  options: {
-    emailRedirectTo: "https://parfum-ryma4.vercel.app/connexion",
-  },
-});
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: redirectUrl,
+          },
+        });
 
         if (error) throw error;
 
         setMessage(
-          "Inscription réussie ! Vérifiez votre boîte mail pour confirmer votre adresse."
+          "Inscription réussie ! Consultez votre boîte mail pour confirmer votre adresse."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -40,8 +61,7 @@ export default function Connexion() {
 
         if (error) throw error;
 
-        setConnected(true);
-        setMessage("Vous êtes connecté(e) !");
+        setMessage("Connexion réussie !");
       }
     } catch (error) {
       setMessage(
@@ -52,6 +72,38 @@ export default function Connexion() {
     }
   }
 
+  // Renvoyer l'e-mail de confirmation
+  async function resendConfirmation() {
+    if (!email) {
+      setMessage("Veuillez saisir votre adresse e-mail.");
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: redirectUrl,
+        },
+      });
+
+      if (error) throw error;
+
+      setMessage("Un nouvel e-mail de confirmation a été envoyé.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Impossible d'envoyer l'e-mail."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Déconnexion
   async function handleLogout() {
     const { error } = await supabase.auth.signOut();
 
@@ -60,7 +112,6 @@ export default function Connexion() {
       return;
     }
 
-    setConnected(false);
     setMessage("Vous êtes déconnecté(e).");
   }
 
@@ -77,41 +128,51 @@ export default function Connexion() {
             : "Créer un compte"}
         </h1>
 
-        <p>
-          Retrouvez votre espace personnel et votre univers parfumé.
-        </p>
+        <p>Retrouvez votre espace personnel et votre univers parfumé.</p>
 
         {connected ? (
-          <button onClick={handleLogout}>SE DÉCONNECTER</button>
+          <button onClick={handleLogout}>
+            SE DÉCONNECTER
+          </button>
         ) : (
-          <form onSubmit={handleSubmit}>
-            <label>Adresse e-mail</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Votre adresse e-mail"
-              required
-            />
+          <>
+            <form onSubmit={handleSubmit}>
+              <label>Adresse e-mail</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Votre adresse e-mail"
+                required
+              />
 
-            <label>Mot de passe</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Votre mot de passe"
-              minLength={6}
-              required
-            />
+              <label>Mot de passe</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Votre mot de passe"
+                minLength={6}
+                required
+              />
 
-            <button type="submit" disabled={loading}>
-              {loading
-                ? "VEUILLEZ PATIENTER..."
-                : mode === "login"
-                ? "SE CONNECTER"
-                : "CRÉER MON COMPTE"}
+              <button type="submit" disabled={loading}>
+                {loading
+                  ? "VEUILLEZ PATIENTER..."
+                  : mode === "login"
+                  ? "SE CONNECTER"
+                  : "CRÉER MON COMPTE"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={resendConfirmation}
+              disabled={loading}
+            >
+              RENVoyer L'E-MAIL DE CONFIRMATION
             </button>
-          </form>
+          </>
         )}
 
         {message && <p role="status">{message}</p>}
