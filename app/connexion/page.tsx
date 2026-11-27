@@ -19,10 +19,13 @@ export default function Connexion() {
 
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-        });
+       const { error } = await supabase.auth.signUp({
+  email,
+  password,
+  options: {
+    emailRedirectTo: "https://parfum-ryma4.vercel.app/connexion",
+  },
+});
 
         if (error) throw error;
 
