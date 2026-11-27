@@ -1,24 +1,26 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
 
 export default function Connexion() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [connected, setConnected] = useState(false);
 
   const redirectUrl = "https://parfum-ryma4.vercel.app/connexion";
 
-  // Vérifie automatiquement si l'utilisateur est connecté
   useEffect(() => {
     async function checkSession() {
       const { data } = await supabase.auth.getSession();
+
       setConnected(!!data.session);
+      setUserEmail(data.session?.user.email || "");
     }
 
     checkSession();
@@ -27,13 +29,13 @@ export default function Connexion() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setConnected(!!session);
+      setUserEmail(session?.user.email || "");
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  // Création de compte ou connexion
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setMessage("");
@@ -72,7 +74,6 @@ export default function Connexion() {
     }
   }
 
-  // Renvoyer l'e-mail de confirmation
   async function resendConfirmation() {
     if (!email) {
       setMessage("Veuillez saisir votre adresse e-mail.");
@@ -103,7 +104,6 @@ export default function Connexion() {
     }
   }
 
-  // Déconnexion
   async function handleLogout() {
     const { error } = await supabase.auth.signOut();
 
@@ -118,24 +118,88 @@ export default function Connexion() {
   return (
     <main className="auth-page">
       <div className="auth-box">
-        <p className="eyebrow">PARFUMS DE MARLY · PARIS</p>
-
-        <h1>
-          {connected
-            ? "Bienvenue"
-            : mode === "login"
-            ? "Connexion"
-            : "Créer un compte"}
-        </h1>
-
-        <p>Retrouvez votre espace personnel et votre univers parfumé.</p>
-
         {connected ? (
-          <button onClick={handleLogout}>
-            SE DÉCONNECTER
-          </button>
+          <div className="account-dashboard">
+
+            <p className="eyebrow">PARFUMS DE MARLY · PARIS</p>
+
+            <h1>Mon espace personnel</h1>
+
+            <p className="account-welcome">
+              Bienvenue dans votre univers parfumé.
+            </p>
+
+            <div className="account-profile">
+              <div className="account-avatar">✦</div>
+
+              <div>
+                <h2>Mon profil</h2>
+                <p>{userEmail}</p>
+                <span>Compte connecté</span>
+              </div>
+            </div>
+
+            {/* LES TROIS CARTES DE L'ESPACE PERSONNEL */}
+            <div className="account-sections">
+
+              {/* CARTE 1 : MES INFORMATIONS */}
+              <div className="account-card">
+                <span className="account-icon">♙</span>
+                <h3>Mes informations</h3>
+                <p>Consultez les informations de votre compte.</p>
+                <strong>{userEmail}</strong>
+              </div>
+
+              {/* CARTE 2 : MES COMMANDES */}
+              <a
+                href="/connexion/commande"
+                className="account-card"
+              >
+                <span className="account-icon">♧</span>
+                <h3>Mes commandes</h3>
+                <p>Retrouvez ici vos futures commandes.</p>
+                <span className="account-link">
+                  CONSULTER MES COMMANDES →
+                </span>
+              </a>
+
+              {/* CARTE 3 : MON ADRESSE */}
+              <div className="account-card">
+                <span className="account-icon">⌖</span>
+                <h3>Mon adresse</h3>
+                <p>
+                  Votre adresse de livraison pourra être renseignée
+                  lors d'une commande.
+                </p>
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="account-logout"
+            >
+              SE DÉCONNECTER
+            </button>
+
+            <a href="/" className="account-home">
+              ← Retour à l'accueil
+            </a>
+
+          </div>
         ) : (
           <>
+            <p className="eyebrow">PARFUMS DE MARLY · PARIS</p>
+
+            <h1>
+              {mode === "login" ? "Connexion" : "Créer un compte"}
+            </h1>
+
+            <p>
+              Retrouvez votre espace personnel et votre univers parfumé.
+            </p>
+
             <form onSubmit={handleSubmit}>
               <label>Adresse e-mail</label>
               <input
@@ -170,32 +234,34 @@ export default function Connexion() {
               onClick={resendConfirmation}
               disabled={loading}
             >
-              RENVoyer L'E-MAIL DE CONFIRMATION
+              RENVOYER L'E-MAIL DE CONFIRMATION
             </button>
+
+            {message && <p role="status">{message}</p>}
+
+            <div className="auth-switch">
+              {mode === "login"
+                ? "Vous n'avez pas encore de compte ?"
+                : "Vous avez déjà un compte ?"}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === "login" ? "signup" : "login");
+                  setMessage("");
+                }}
+              >
+                {mode === "login" ? "Créer un compte" : "Se connecter"}
+              </button>
+            </div>
+
+            <a href="/">← Retour à l'accueil</a>
           </>
         )}
 
-        {message && <p role="status">{message}</p>}
-
-        {!connected && (
-          <div className="auth-switch">
-            {mode === "login"
-              ? "Vous n'avez pas encore de compte ?"
-              : "Vous avez déjà un compte ?"}
-
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === "login" ? "signup" : "login");
-                setMessage("");
-              }}
-            >
-              {mode === "login" ? "Créer un compte" : "Se connecter"}
-            </button>
-          </div>
+        {connected && message && (
+          <p role="status">{message}</p>
         )}
-
-        <a href="/">← Retour à l'accueil</a>
       </div>
     </main>
   );
